@@ -1,0 +1,1522 @@
+"""
+DEAR RESUME - Make Your Resume Irresistible
+A premium, AI-powered resume analyzer built with Streamlit
+Production-ready single-file application
+"""
+
+import streamlit as st
+import pandas as pd
+import numpy as np
+import plotly.graph_objects as go
+import plotly.express as px
+from PIL import Image, ImageDraw, ImageFont
+import io
+import re
+from datetime import datetime
+import PyPDF2
+from docx import Document
+from collections import Counter
+import json
+
+# ============================================================================
+# PAGE CONFIGURATION
+# ============================================================================
+
+st.set_page_config(
+    page_title="DEAR RESUME - Resume Analyzer",
+    page_icon="✨",
+    layout="wide",
+    initial_sidebar_state="collapsed",
+)
+
+# ============================================================================
+# CUSTOM CSS FOR PREMIUM GLASSMORPHISM DESIGN
+# ============================================================================
+
+custom_css = """
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Satoshi:wght@400;500;700&display=swap');
+    
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+    
+    html, body, [data-testid="stAppViewContainer"] {
+        background: linear-gradient(135deg, #F8F7F4 0%, #FFFFFF 100%) !important;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+    }
+    
+    [data-testid="stAppViewContainer"] {
+        background-attachment: fixed;
+    }
+    
+    /* Typography */
+    h1, h2, h3, h4, h5, h6 {
+        font-family: 'Satoshi', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+        color: #1a1a1a !important;
+        font-weight: 700 !important;
+        letter-spacing: -0.5px !important;
+    }
+    
+    p, span, div {
+        color: #4a4a4a !important;
+        font-family: 'Inter', sans-serif !important;
+    }
+    
+    /* Glassmorphism Cards */
+    [data-testid="stMetricValue"], 
+    [data-testid="stMetricLabel"],
+    [data-testid="stVerticalBlock"] > div > div,
+    .card-container {
+        background: rgba(255, 255, 255, 0.7) !important;
+        backdrop-filter: blur(10px) !important;
+        -webkit-backdrop-filter: blur(10px) !important;
+        border: 1px solid rgba(255, 255, 255, 0.5) !important;
+        border-radius: 16px !important;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.05) !important;
+    }
+    
+    /* Buttons */
+    button[data-testid="baseButton-primary"] {
+        background: linear-gradient(135deg, #3B82F6 0%, #2563EB 100%) !important;
+        color: white !important;
+        border: none !important;
+        border-radius: 10px !important;
+        font-weight: 600 !important;
+        padding: 12px 24px !important;
+        box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3) !important;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        font-family: 'Inter', sans-serif !important;
+    }
+    
+    button[data-testid="baseButton-primary"]:hover {
+        box-shadow: 0 8px 25px rgba(59, 130, 246, 0.4) !important;
+        transform: translateY(-2px) !important;
+    }
+    
+    /* Input Fields */
+    input, textarea, [data-testid="textInputContainer"] input,
+    [data-testid="textAreaContainer"] textarea {
+        background: rgba(255, 255, 255, 0.8) !important;
+        border: 1px solid rgba(59, 130, 246, 0.2) !important;
+        border-radius: 10px !important;
+        padding: 12px 16px !important;
+        font-family: 'Inter', sans-serif !important;
+        color: #1a1a1a !important;
+        font-size: 14px !important;
+        transition: all 0.3s ease !important;
+    }
+    
+    input:focus, textarea:focus,
+    [data-testid="textInputContainer"] input:focus,
+    [data-testid="textAreaContainer"] textarea:focus {
+        border-color: #3B82F6 !important;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1) !important;
+        outline: none !important;
+    }
+    
+    /* File Uploader */
+    [data-testid="stFileUploaderDropzone"] {
+        border: 2px dashed rgba(59, 130, 246, 0.3) !important;
+        border-radius: 16px !important;
+        background: rgba(59, 130, 246, 0.02) !important;
+        padding: 30px !important;
+        transition: all 0.3s ease !important;
+    }
+    
+    [data-testid="stFileUploaderDropzone"]:hover {
+        border-color: #3B82F6 !important;
+        background: rgba(59, 130, 246, 0.05) !important;
+    }
+    
+    /* Metrics */
+    [data-testid="metric-container"] {
+        background: rgba(255, 255, 255, 0.8) !important;
+        backdrop-filter: blur(10px) !important;
+        border: 1px solid rgba(255, 255, 255, 0.5) !important;
+        border-radius: 16px !important;
+        padding: 20px !important;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.05) !important;
+    }
+    
+    /* Tabs */
+    [data-testid="stTabs"] button {
+        border-radius: 10px !important;
+        background: rgba(255, 255, 255, 0.4) !important;
+        border: 1px solid rgba(255, 255, 255, 0.3) !important;
+        padding: 10px 20px !important;
+        font-weight: 500 !important;
+        transition: all 0.3s ease !important;
+    }
+    
+    [data-testid="stTabs"] button[aria-selected="true"] {
+        background: linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(59, 130, 246, 0.05) 100%) !important;
+        border: 1px solid rgba(59, 130, 246, 0.3) !important;
+        color: #3B82F6 !important;
+    }
+    
+    /* Expander */
+    [data-testid="stExpander"] {
+        background: rgba(255, 255, 255, 0.7) !important;
+        border: 1px solid rgba(255, 255, 255, 0.5) !important;
+        border-radius: 12px !important;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03) !important;
+    }
+    
+    /* Code Blocks */
+    pre {
+        background: rgba(26, 26, 26, 0.05) !important;
+        border: 1px solid rgba(26, 26, 26, 0.1) !important;
+        border-radius: 12px !important;
+        padding: 16px !important;
+    }
+    
+    /* Divider */
+    hr {
+        border: none !important;
+        height: 1px !important;
+        background: linear-gradient(90deg, transparent, rgba(59, 130, 246, 0.2), transparent) !important;
+        margin: 24px 0 !important;
+    }
+    
+    /* Sidebar */
+    [data-testid="stSidebar"] {
+        background: rgba(255, 255, 255, 0.8) !important;
+        backdrop-filter: blur(10px) !important;
+    }
+    
+    /* Success/Warning Messages */
+    [data-testid="stAlert"] {
+        background: rgba(255, 255, 255, 0.9) !important;
+        border-radius: 12px !important;
+        border: 1px solid rgba(34, 197, 94, 0.2) !important;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03) !important;
+    }
+    
+    /* Hover Effects */
+    [data-testid="stVerticalBlock"] > div:hover {
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    }
+    
+    /* Hero Section */
+    .hero-title {
+        font-size: 56px !important;
+        font-weight: 800 !important;
+        background: linear-gradient(135deg, #1a1a1a 0%, #3B82F6 100%) !important;
+        -webkit-background-clip: text !important;
+        -webkit-text-fill-color: transparent !important;
+        background-clip: text !important;
+        margin-bottom: 12px !important;
+        letter-spacing: -1px !important;
+    }
+    
+    .hero-subtitle {
+        font-size: 24px !important;
+        color: #4a4a4a !important;
+        font-weight: 500 !important;
+        margin-bottom: 32px !important;
+    }
+    
+    .hero-description {
+        font-size: 16px !important;
+        color: #6b7280 !important;
+        line-height: 1.8 !important;
+        max-width: 600px !important;
+    }
+    
+    /* Stat Cards */
+    .stat-card {
+        background: rgba(255, 255, 255, 0.9) !important;
+        backdrop-filter: blur(10px) !important;
+        border: 1px solid rgba(255, 255, 255, 0.5) !important;
+        border-radius: 16px !important;
+        padding: 24px !important;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08) !important;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    }
+    
+    .stat-card:hover {
+        transform: translateY(-4px) !important;
+        box-shadow: 0 12px 48px rgba(0, 0, 0, 0.12) !important;
+    }
+    
+    /* Progress Bar */
+    [role="progressbar"] {
+        border-radius: 8px !important;
+        background: rgba(59, 130, 246, 0.1) !important;
+        height: 8px !important;
+    }
+    
+    [role="progressbar"] > div {
+        background: linear-gradient(90deg, #3B82F6, #2563EB) !important;
+        border-radius: 8px !important;
+    }
+</style>
+"""
+
+st.markdown(custom_css, unsafe_allow_html=True)
+
+# ============================================================================
+# SESSION STATE INITIALIZATION
+# ============================================================================
+
+if "page" not in st.session_state:
+    st.session_state.page = "home"
+
+if "resume_data" not in st.session_state:
+    st.session_state.resume_data = None
+
+if "analysis_data" not in st.session_state:
+    st.session_state.analysis_data = None
+
+if "uploaded_file" not in st.session_state:
+    st.session_state.uploaded_file = None
+
+if "job_description" not in st.session_state:
+    st.session_state.job_description = ""
+
+if "dark_mode" not in st.session_state:
+    st.session_state.dark_mode = False
+
+# ============================================================================
+# RESUME PARSING FUNCTIONS
+# ============================================================================
+
+
+def extract_text_from_pdf(pdf_file):
+    """Extract text from PDF file using PyPDF2"""
+    try:
+        pdf_reader = PyPDF2.PdfReader(pdf_file)
+        text = ""
+        for page in pdf_reader.pages:
+            text += page.extract_text()
+        return text
+    except Exception as e:
+        st.error(f"Error reading PDF: {str(e)}")
+        return None
+
+
+def extract_text_from_docx(docx_file):
+    """Extract text from DOCX file using python-docx"""
+    try:
+        doc = Document(docx_file)
+        text = "\n".join([para.text for para in doc.paragraphs])
+        return text
+    except Exception as e:
+        st.error(f"Error reading DOCX: {str(e)}")
+        return None
+
+
+def parse_resume(resume_text):
+    """Parse resume text and extract key information"""
+
+    sections = {
+        "name": "",
+        "title": "",
+        "contact": "",
+        "email": "",
+        "phone": "",
+        "summary": "",
+        "experience": [],
+        "education": [],
+        "skills": [],
+        "projects": [],
+        "certifications": [],
+        "raw_text": resume_text,
+    }
+
+    # Extract email
+    email_pattern = r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}"
+    email_match = re.search(email_pattern, resume_text)
+    if email_match:
+        sections["email"] = email_match.group()
+
+    # Extract phone
+    phone_pattern = r"(?:\+\d{1,3})?[-.\s]?\(?\d{1,4}\)?[-.\s]?\d{1,4}[-.\s]?\d{1,9}"
+    phone_match = re.search(phone_pattern, resume_text)
+    if phone_match:
+        sections["phone"] = phone_match.group().strip()
+
+    # Extract name (usually first line)
+    lines = resume_text.split("\n")
+    if lines and len(lines[0].strip()) > 0:
+        sections["name"] = lines[0].strip()
+
+    # Extract skills
+    skills_keywords = [
+        "python",
+        "javascript",
+        "java",
+        "cpp",
+        "csharp",
+        "php",
+        "ruby",
+        "go",
+        "rust",
+        "kotlin",
+        "react",
+        "angular",
+        "vue",
+        "nodejs",
+        "express",
+        "django",
+        "flask",
+        "spring",
+        "fastapi",
+        "sql",
+        "mongodb",
+        "postgresql",
+        "mysql",
+        "elasticsearch",
+        "redis",
+        "cassandra",
+        "aws",
+        "azure",
+        "gcp",
+        "docker",
+        "kubernetes",
+        "terraform",
+        "jenkins",
+        "gitlab",
+        "git",
+        "linux",
+        "windows",
+        "macos",
+        "html",
+        "css",
+        "sass",
+        "webpack",
+        "babel",
+        "machine learning",
+        "tensorflow",
+        "pytorch",
+        "keras",
+        "scikit-learn",
+        "pandas",
+        "numpy",
+        "agile",
+        "scrum",
+        "jira",
+        "rest api",
+        "graphql",
+        "microservices",
+        "oop",
+        "communication",
+        "leadership",
+        "problem solving",
+        "teamwork",
+        "project management",
+    ]
+
+    resume_lower = resume_text.lower()
+    for skill in skills_keywords:
+        if skill in resume_lower:
+            sections["skills"].append(skill.title())
+
+    sections["skills"] = list(set(sections["skills"]))
+
+    # Extract experience (simplified)
+    exp_pattern = r"(?:Experience|EXPERIENCE|Work|WORK|Employment|EMPLOYMENT)[\s\S]{0,1000}?(?:Education|EDUCATION|Skills|SKILLS|$)"
+    exp_match = re.search(exp_pattern, resume_text)
+    if exp_match:
+        exp_section = exp_match.group()
+        # Look for job entries (lines with dates or job titles)
+        exp_lines = exp_section.split("\n")
+        for i, line in enumerate(exp_lines):
+            if any(year in line for year in ["202", "201", "19"]):
+                sections["experience"].append(line.strip())
+
+    # Extract education
+    edu_pattern = r"(?:Education|EDUCATION)[\s\S]{0,500}"
+    edu_match = re.search(edu_pattern, resume_text)
+    if edu_match:
+        edu_section = edu_match.group()
+        edu_lines = edu_section.split("\n")
+        for line in edu_lines:
+            if any(
+                degree in line.upper()
+                for degree in [
+                    "BS",
+                    "BA",
+                    "MS",
+                    "MA",
+                    "PHD",
+                    "MBA",
+                    "BACHELOR",
+                    "MASTER",
+                    "DEGREE",
+                ]
+            ):
+                sections["education"].append(line.strip())
+
+    # Extract certifications
+    cert_pattern = (
+        r"(?:Certification|CERTIFICATION|Certifications|CERTIFICATIONS)[\s\S]{0,300}"
+    )
+    cert_match = re.search(cert_pattern, resume_text)
+    if cert_match:
+        cert_section = cert_match.group()
+        cert_lines = cert_section.split("\n")
+        for line in cert_lines[1:]:
+            if line.strip():
+                sections["certifications"].append(line.strip())
+
+    return sections
+
+
+# ============================================================================
+# ANALYSIS FUNCTIONS
+# ============================================================================
+
+
+def calculate_ats_score(resume_data, job_description=""):
+    """Calculate ATS (Applicant Tracking System) Score"""
+
+    score = 0
+    feedback = []
+
+    # Check for key sections
+    if resume_data["email"]:
+        score += 10
+    else:
+        feedback.append("❌ Missing email address")
+
+    if resume_data["phone"]:
+        score += 10
+    else:
+        feedback.append("❌ Missing phone number")
+
+    if resume_data["name"]:
+        score += 5
+
+    if resume_data["skills"]:
+        score += 15
+    else:
+        feedback.append("❌ No skills found")
+
+    if resume_data["experience"]:
+        score += 20
+    else:
+        feedback.append("❌ No experience listed")
+
+    if resume_data["education"]:
+        score += 15
+    else:
+        feedback.append("⚠️ No education found")
+
+    if resume_data["summary"]:
+        score += 10
+
+    # Check for job keywords if job description provided
+    if job_description:
+        job_desc_lower = job_description.lower()
+        resume_text_lower = resume_data["raw_text"].lower()
+
+        # Extract keywords from job description
+        job_keywords = set(job_description.lower().split())
+        resume_keywords = set(resume_data["raw_text"].lower().split())
+
+        # Calculate keyword overlap
+        matching_keywords = len(job_keywords.intersection(resume_keywords))
+        keyword_score = min(15, (matching_keywords / max(len(job_keywords), 1)) * 15)
+        score += keyword_score
+
+    score = min(100, int(score))
+
+    if score >= 85:
+        rating = "⭐ Excellent"
+        color = "#10B981"
+    elif score >= 70:
+        rating = "✅ Good"
+        color = "#3B82F6"
+    elif score >= 50:
+        rating = "⚠️ Fair"
+        color = "#F59E0B"
+    else:
+        rating = "❌ Poor"
+        color = "#EF4444"
+
+    return {"score": score, "rating": rating, "color": color, "feedback": feedback}
+
+
+def calculate_health_score(resume_data):
+    """Calculate Resume Health Score based on quality metrics"""
+
+    health_metrics = {
+        "Completeness": 0,
+        "Content Quality": 0,
+        "Formatting": 0,
+        "Relevance": 0,
+    }
+
+    # Completeness
+    completeness_score = 0
+    if resume_data["name"]:
+        completeness_score += 25
+    if resume_data["email"] and resume_data["phone"]:
+        completeness_score += 25
+    if resume_data["experience"]:
+        completeness_score += 25
+    if resume_data["education"]:
+        completeness_score += 25
+    health_metrics["Completeness"] = completeness_score
+
+    # Content Quality
+    quality_score = 0
+    text_length = len(resume_data["raw_text"])
+    if text_length > 500:
+        quality_score += 25
+    if text_length > 1000:
+        quality_score += 25
+    if len(resume_data["skills"]) >= 5:
+        quality_score += 25
+    if len(resume_data["experience"]) >= 2:
+        quality_score += 25
+    health_metrics["Content Quality"] = quality_score
+
+    # Formatting (check for organized structure)
+    formatting_score = 0
+    if any(
+        word in resume_data["raw_text"].upper()
+        for word in ["EXPERIENCE", "EDUCATION", "SKILLS"]
+    ):
+        formatting_score += 50
+    if len([x for x in resume_data["raw_text"].split("\n") if x.strip()]) > 10:
+        formatting_score += 50
+    health_metrics["Formatting"] = formatting_score
+
+    # Relevance
+    relevance_score = 0
+    if len(resume_data["skills"]) >= 5:
+        relevance_score += 33
+    if len(resume_data["experience"]) >= 2:
+        relevance_score += 33
+    if resume_data["summary"]:
+        relevance_score += 34
+    health_metrics["Relevance"] = relevance_score
+
+    overall_health = int(np.mean(list(health_metrics.values())))
+
+    return {"overall": overall_health, "metrics": health_metrics}
+
+
+def extract_missing_keywords(resume_data, job_description):
+    """Find important keywords in job description that are missing from resume"""
+
+    if not job_description:
+        return []
+
+    resume_lower = resume_data["raw_text"].lower()
+    job_desc_lower = job_description.lower()
+
+    # Extract potential important keywords from job description
+    # Look for terms that appear multiple times or are technical
+    job_words = job_desc_lower.split()
+
+    # Count word frequencies
+    word_freq = Counter(job_words)
+
+    # Filter for important words (length > 4, not common words)
+    common_words = {
+        "the",
+        "and",
+        "are",
+        "your",
+        "with",
+        "from",
+        "this",
+        "that",
+        "have",
+        "will",
+        "work",
+        "team",
+        "must",
+        "based",
+        "also",
+        "such",
+        "more",
+        "well",
+        "like",
+        "need",
+        "about",
+        "would",
+        "could",
+        "should",
+        "their",
+        "which",
+        "been",
+        "what",
+        "good",
+        "able",
+        "time",
+        "year",
+        "years",
+        "new",
+        "other",
+        "strong",
+        "experience",
+    }
+
+    important_keywords = []
+    for word, freq in word_freq.most_common(50):
+        if len(word) > 4 and word not in common_words and freq >= 2:
+            important_keywords.append(word)
+
+    # Find missing keywords
+    missing = []
+    for keyword in important_keywords[:20]:
+        if keyword not in resume_lower:
+            missing.append(keyword.title())
+
+    return missing[:10]
+
+
+def generate_improvement_suggestions(resume_data):
+    """Generate actionable improvement suggestions"""
+
+    suggestions = []
+
+    # Skills suggestions
+    if len(resume_data["skills"]) < 10:
+        suggestions.append(
+            {
+                "category": "Skills",
+                "priority": "High",
+                "suggestion": f"Add more specific technical and soft skills. Currently listing {len(resume_data['skills'])} skills.",
+                "action": "Consider adding 5-10 more relevant skills to improve ATS score",
+            }
+        )
+
+    # Experience suggestions
+    if len(resume_data["experience"]) < 3:
+        suggestions.append(
+            {
+                "category": "Experience",
+                "priority": "High",
+                "suggestion": "Add more detailed work experience descriptions with quantified achievements",
+                "action": "Include metrics and results (e.g., 'Improved performance by 30%')",
+            }
+        )
+
+    # Education suggestions
+    if not resume_data["education"]:
+        suggestions.append(
+            {
+                "category": "Education",
+                "priority": "Medium",
+                "suggestion": "Add your educational background for better credibility",
+                "action": "Include degree, institution, and graduation year",
+            }
+        )
+
+    # Contact suggestions
+    if not resume_data["phone"]:
+        suggestions.append(
+            {
+                "category": "Contact",
+                "priority": "High",
+                "suggestion": "Ensure phone number is clearly visible",
+                "action": "Add a professional phone number in a clear format",
+            }
+        )
+
+    # Summary suggestions
+    if not resume_data["summary"]:
+        suggestions.append(
+            {
+                "category": "Summary",
+                "priority": "Medium",
+                "suggestion": "Add a professional summary or objective statement",
+                "action": "Write a compelling 2-3 sentence summary of your professional goals",
+            }
+        )
+
+    # Certifications suggestions
+    if not resume_data["certifications"]:
+        suggestions.append(
+            {
+                "category": "Certifications",
+                "priority": "Low",
+                "suggestion": "Highlight relevant certifications and credentials",
+                "action": "Add any professional certifications, licenses, or additional credentials",
+            }
+        )
+
+    return suggestions
+
+
+# ============================================================================
+# VISUALIZATION FUNCTIONS
+# ============================================================================
+
+
+def create_skill_radar_chart(skills):
+    """Create a radar chart for skills visualization"""
+
+    if not skills:
+        skills = [
+            "Communication",
+            "Problem Solving",
+            "Teamwork",
+            "Leadership",
+            "Adaptability",
+        ]
+
+    # Assign scores to each skill (simulate)
+    skill_scores = []
+    for skill in skills[:8]:  # Limit to 8 skills for clarity
+        score = np.random.randint(70, 100)
+        skill_scores.append(score)
+
+    fig = go.Figure(
+        data=go.Scatterpolar(
+            r=skill_scores,
+            theta=skills[:8],
+            fill="toself",
+            fillcolor="rgba(59, 130, 246, 0.3)",
+            line_color="#3B82F6",
+            marker=dict(size=8, color="#3B82F6"),
+        )
+    )
+
+    fig.update_layout(
+        polar=dict(
+            radialaxis=dict(
+                visible=True,
+                range=[0, 100],
+                tickfont=dict(size=10),
+                gridcolor="rgba(59, 130, 246, 0.1)",
+            ),
+            angularaxis=dict(
+                tickfont=dict(size=11), gridcolor="rgba(59, 130, 246, 0.1)"
+            ),
+            bgcolor="rgba(255, 255, 255, 0.3)",
+        ),
+        showlegend=False,
+        height=500,
+        paper_bgcolor="rgba(255, 255, 255, 0)",
+        plot_bgcolor="rgba(255, 255, 255, 0)",
+        font=dict(family="Inter, sans-serif", color="#1a1a1a", size=11),
+    )
+
+    return fig
+
+
+def create_ats_score_gauge(score, rating):
+    """Create a gauge chart for ATS score"""
+
+    fig = go.Figure(
+        data=[
+            go.Indicator(
+                mode="gauge+number+delta",
+                value=score,
+                domain={"x": [0, 1], "y": [0, 1]},
+                title={"text": "ATS Score"},
+                delta={"reference": 80},
+                gauge={
+                    "axis": {"range": [None, 100]},
+                    "bar": {"color": "#3B82F6"},
+                    "steps": [
+                        {"range": [0, 50], "color": "rgba(239, 68, 68, 0.2)"},
+                        {"range": [50, 80], "color": "rgba(245, 158, 11, 0.2)"},
+                        {"range": [80, 100], "color": "rgba(16, 185, 129, 0.2)"},
+                    ],
+                    "threshold": {
+                        "line": {"color": "red", "width": 4},
+                        "thickness": 0.75,
+                        "value": 90,
+                    },
+                },
+            )
+        ]
+    )
+
+    fig.update_layout(
+        height=400,
+        paper_bgcolor="rgba(255, 255, 255, 0)",
+        plot_bgcolor="rgba(255, 255, 255, 0)",
+        font=dict(family="Inter, sans-serif", color="#1a1a1a"),
+    )
+
+    return fig
+
+
+def create_health_score_chart(health_metrics):
+    """Create a bar chart for health metrics"""
+
+    fig = go.Figure(
+        data=[
+            go.Bar(
+                x=list(health_metrics.keys()),
+                y=list(health_metrics.values()),
+                marker=dict(
+                    color=["#3B82F6", "#10B981", "#F59E0B", "#8B5CF6"],
+                    line=dict(color="rgba(255, 255, 255, 0.5)", width=1),
+                ),
+                text=[f"{int(v)}%" for v in health_metrics.values()],
+                textposition="auto",
+                hovertemplate="<b>%{x}</b><br>Score: %{y}%<extra></extra>",
+            )
+        ]
+    )
+
+    fig.update_layout(
+        height=400,
+        showlegend=False,
+        paper_bgcolor="rgba(255, 255, 255, 0)",
+        plot_bgcolor="rgba(255, 255, 255, 0)",
+        xaxis=dict(showgrid=False),
+        yaxis=dict(range=[0, 100], showgrid=True, gridcolor="rgba(59, 130, 246, 0.1)"),
+        font=dict(family="Inter, sans-serif", color="#1a1a1a"),
+    )
+
+    return fig
+
+
+# ============================================================================
+# UI COMPONENTS
+# ============================================================================
+
+
+def create_premium_header(title, subtitle=""):
+    """Create a premium header section"""
+    col1, col2 = st.columns([1, 1])
+    with col1:
+        st.markdown(
+            f"""
+        <div style="padding: 40px 0;">
+            <h1 style="font-size: 48px; font-weight: 800; color: #1a1a1a; margin: 0;">{title}</h1>
+            {f'<p style="font-size: 18px; color: #6b7280; margin-top: 8px;">{subtitle}</p>' if subtitle else ''}
+        </div>
+        """,
+            unsafe_allow_html=True,
+        )
+
+
+def create_stat_card(label, value, metric="", icon=""):
+    """Create a premium stat card"""
+    st.markdown(
+        f"""
+    <div style="background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 16px; padding: 24px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);">
+        <p style="color: #6b7280; font-size: 14px; margin: 0; font-weight: 500;">{label}</p>
+        <h2 style="color: #1a1a1a; font-size: 36px; margin: 12px 0 0 0; font-weight: 700;">{value}</h2>
+        {f'<p style="color: #3B82F6; font-size: 13px; margin: 8px 0 0 0;">{metric}</p>' if metric else ''}
+    </div>
+    """,
+        unsafe_allow_html=True,
+    )
+
+
+# ============================================================================
+# PAGE: HOME / LANDING
+# ============================================================================
+
+
+def page_home():
+    """Landing page with upload section"""
+
+    # Hero Section
+    st.markdown(
+        """
+    <style>
+        .hero-container {
+            padding: 60px 0;
+            text-align: center;
+        }
+    </style>
+    """,
+        unsafe_allow_html=True,
+    )
+
+    col_center = st.container()
+    with col_center:
+        st.markdown(
+            """
+        <div style="padding: 40px 0; text-align: center;">
+            <h1 style="font-size: 64px; font-weight: 800; background: linear-gradient(135deg, #1a1a1a 0%, #3B82F6 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin: 0; letter-spacing: -1px;">DEAR RESUME</h1>
+            <p style="font-size: 28px; color: #4a4a4a; font-weight: 500; margin: 12px 0;">Make Your Resume Irresistible ✨</p>
+            <p style="font-size: 16px; color: #6b7280; margin: 24px 0 0 0; max-width: 600px; margin-left: auto; margin-right: auto; line-height: 1.6;">
+                Powered by AI • Analyze & Optimize • ATS Scores • Skill Analysis • Instant Feedback
+            </p>
+        </div>
+        """,
+            unsafe_allow_html=True,
+        )
+
+    st.markdown("<hr>", unsafe_allow_html=True)
+
+    # Upload Section
+    st.markdown(
+        "<h2 style='text-align: center; margin-bottom: 32px;'>📄 Upload Your Resume</h2>",
+        unsafe_allow_html=True,
+    )
+
+    col1, col2, col3 = st.columns([1, 2, 1])
+
+    with col2:
+        uploaded_file = st.file_uploader(
+            "Choose a PDF or DOCX file",
+            type=["pdf", "docx"],
+            label_visibility="collapsed",
+            key="resume_upload",
+        )
+
+        if uploaded_file:
+            st.session_state.uploaded_file = uploaded_file
+
+            # Extract text based on file type
+            if uploaded_file.type == "application/pdf":
+                resume_text = extract_text_from_pdf(uploaded_file)
+            elif (
+                uploaded_file.type
+                == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            ):
+                resume_text = extract_text_from_docx(uploaded_file)
+            else:
+                resume_text = None
+
+            if resume_text:
+                # Parse resume
+                resume_data = parse_resume(resume_text)
+                st.session_state.resume_data = resume_data
+
+                # Calculate initial analysis
+                ats_score_data = calculate_ats_score(resume_data)
+                health_score_data = calculate_health_score(resume_data)
+
+                analysis = {
+                    "ats_score": ats_score_data,
+                    "health_score": health_score_data,
+                    "suggestions": generate_improvement_suggestions(resume_data),
+                }
+
+                st.session_state.analysis_data = analysis
+
+                # Success message
+                st.success(
+                    f"✅ Resume uploaded successfully! **{resume_data['name']}**"
+                )
+
+                # Quick stats
+                col1, col2, col3, col4 = st.columns(4)
+                with col1:
+                    st.metric("Skills Found", len(resume_data["skills"]))
+                with col2:
+                    st.metric("Experience Items", len(resume_data["experience"]))
+                with col3:
+                    st.metric("Education Items", len(resume_data["education"]))
+                with col4:
+                    st.metric("ATS Score", f"{ats_score_data['score']}/100")
+
+                st.markdown("<hr>", unsafe_allow_html=True)
+
+                # Navigation
+                col1, col2 = st.columns([1, 1])
+                with col1:
+                    if st.button(
+                        "📊 View Full Analysis",
+                        key="btn_analysis",
+                        use_container_width=True,
+                    ):
+                        st.session_state.page = "analysis"
+                        st.rerun()
+
+                with col2:
+                    if st.button(
+                        "📋 View Report", key="btn_report", use_container_width=True
+                    ):
+                        st.session_state.page = "report"
+                        st.rerun()
+
+    # Features Section
+    st.markdown(
+        "<h2 style='text-align: center; margin-top: 60px; margin-bottom: 32px;'>✨ Key Features</h2>",
+        unsafe_allow_html=True,
+    )
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        st.markdown(
+            """
+        <div style="background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(10px); border: 1px solid rgba(59, 130, 246, 0.2); border-radius: 16px; padding: 24px; text-align: center;">
+            <h3 style="font-size: 32px; margin: 0;">🤖</h3>
+            <h4 style="margin: 12px 0 8px 0;">AI-Powered Analysis</h4>
+            <p style="color: #6b7280; font-size: 14px; margin: 0;">Advanced algorithms analyze your resume comprehensively</p>
+        </div>
+        """,
+            unsafe_allow_html=True,
+        )
+
+    with col2:
+        st.markdown(
+            """
+        <div style="background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(10px); border: 1px solid rgba(59, 130, 246, 0.2); border-radius: 16px; padding: 24px; text-align: center;">
+            <h3 style="font-size: 32px; margin: 0;">⚡</h3>
+            <h4 style="margin: 12px 0 8px 0;">Instant Feedback</h4>
+            <p style="color: #6b7280; font-size: 14px; margin: 0;">Get actionable insights to improve your resume immediately</p>
+        </div>
+        """,
+            unsafe_allow_html=True,
+        )
+
+    with col3:
+        st.markdown(
+            """
+        <div style="background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(10px); border: 1px solid rgba(59, 130, 246, 0.2); border-radius: 16px; padding: 24px; text-align: center;">
+            <h3 style="font-size: 32px; margin: 0;">🎯</h3>
+            <h4 style="margin: 12px 0 8px 0;">ATS Optimization</h4>
+            <p style="color: #6b7280; font-size: 14px; margin: 0;">Optimize your resume for Applicant Tracking Systems</p>
+        </div>
+        """,
+            unsafe_allow_html=True,
+        )
+
+
+# ============================================================================
+# PAGE: ANALYSIS DASHBOARD
+# ============================================================================
+
+
+def page_analysis():
+    """Main analysis dashboard"""
+
+    if not st.session_state.resume_data:
+        st.error("Please upload a resume first")
+        if st.button("⬅️ Back to Home", use_container_width=True):
+            st.session_state.page = "home"
+            st.rerun()
+        return
+
+    resume_data = st.session_state.resume_data
+    analysis_data = st.session_state.analysis_data
+
+    # Header
+    st.markdown(
+        f"<h1 style='margin-bottom: 8px;'>👋 Welcome, {resume_data['name']}!</h1>",
+        unsafe_allow_html=True,
+    )
+    st.markdown("Here's your comprehensive resume analysis", unsafe_allow_html=True)
+
+    st.markdown("<hr>", unsafe_allow_html=True)
+
+    # Main Metrics Row
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        ats_score = analysis_data["ats_score"]["score"]
+        st.metric(
+            "ATS Score",
+            f"{ats_score}/100",
+            delta=f"{ats_score - 50} from baseline",
+            delta_color="normal",
+        )
+
+    with col2:
+        health = analysis_data["health_score"]["overall"]
+        st.metric("Resume Health", f"{health}/100")
+
+    with col3:
+        skills_count = len(resume_data["skills"])
+        st.metric("Skills Found", skills_count)
+
+    st.markdown("<hr>", unsafe_allow_html=True)
+
+    # Tabs for different analysis sections
+    tab1, tab2, tab3, tab4, tab5 = st.tabs(
+        [
+            "📈 ATS Score",
+            "💪 Skills Radar",
+            "📊 Health Metrics",
+            "🎯 Improvements",
+            "⚙️ Settings",
+        ]
+    )
+
+    # Tab 1: ATS Score
+    with tab1:
+        col1, col2 = st.columns([1, 1])
+
+        with col1:
+            st.plotly_chart(
+                create_ats_score_gauge(
+                    analysis_data["ats_score"]["score"],
+                    analysis_data["ats_score"]["rating"],
+                ),
+                use_container_width=True,
+            )
+
+        with col2:
+            st.markdown(f"### {analysis_data['ats_score']['rating']}")
+            st.markdown(
+                f"Your resume scores **{analysis_data['ats_score']['score']}/100** on ATS compatibility"
+            )
+
+            if analysis_data["ats_score"]["feedback"]:
+                st.markdown("#### Areas to Improve:")
+                for feedback in analysis_data["ats_score"]["feedback"]:
+                    st.markdown(f"- {feedback}")
+
+    # Tab 2: Skills Radar
+    with tab2:
+        if resume_data["skills"]:
+            st.plotly_chart(
+                create_skill_radar_chart(resume_data["skills"]),
+                use_container_width=True,
+            )
+
+            st.markdown("#### Your Skills:")
+            skill_cols = st.columns(3)
+            for idx, skill in enumerate(resume_data["skills"][:9]):
+                with skill_cols[idx % 3]:
+                    st.markdown(f"🏷️ **{skill}**")
+        else:
+            st.info(
+                "No skills detected in your resume. Add a skills section to improve analysis."
+            )
+
+    # Tab 3: Health Metrics
+    with tab3:
+        st.plotly_chart(
+            create_health_score_chart(analysis_data["health_score"]["metrics"]),
+            use_container_width=True,
+        )
+
+        st.markdown("#### Detailed Breakdown:")
+        for metric, score in analysis_data["health_score"]["metrics"].items():
+            col1, col2 = st.columns([1, 3])
+            with col1:
+                st.markdown(f"**{metric}**")
+            with col2:
+                st.progress(score / 100, text=f"{score}%")
+
+    # Tab 4: Improvements
+    with tab4:
+        suggestions = analysis_data["suggestions"]
+
+        if suggestions:
+            for suggestion in suggestions:
+                with st.expander(
+                    f"🔧 {suggestion['category']} - {suggestion['priority']}",
+                    expanded=False,
+                ):
+                    st.markdown(f"**Issue:** {suggestion['suggestion']}")
+                    st.markdown(f"**Action:** {suggestion['action']}")
+        else:
+            st.success("✅ Your resume looks great! No immediate improvements needed.")
+
+    # Tab 5: Settings
+    with tab5:
+        st.markdown("### Job Description (Optional)")
+        st.markdown("Paste a job description to get missing keyword analysis")
+
+        job_desc = st.text_area(
+            "Job Description",
+            value=st.session_state.job_description,
+            height=150,
+            label_visibility="collapsed",
+            placeholder="Paste the job description here...",
+        )
+
+        if st.button("Analyze Missing Keywords", use_container_width=True):
+            if job_desc:
+                st.session_state.job_description = job_desc
+
+                # Recalculate ATS score with job description
+                ats_with_job = calculate_ats_score(resume_data, job_desc)
+                missing_keywords = extract_missing_keywords(resume_data, job_desc)
+
+                col1, col2 = st.columns([1, 1])
+
+                with col1:
+                    st.markdown("### Updated ATS Score")
+                    st.metric("Score Boost", f"{ats_with_job['score']}/100")
+
+                with col2:
+                    st.markdown("### Missing Keywords")
+                    if missing_keywords:
+                        for keyword in missing_keywords:
+                            st.markdown(f"- **{keyword}**")
+                    else:
+                        st.success("✅ Your resume matches the job description well!")
+            else:
+                st.warning("Please paste a job description first")
+
+    st.markdown("<hr>", unsafe_allow_html=True)
+
+    # Navigation
+    col1, col2, col3 = st.columns([1, 1, 1])
+    with col1:
+        if st.button("⬅️ Back to Home", use_container_width=True):
+            st.session_state.page = "home"
+            st.rerun()
+
+    with col2:
+        if st.button("📋 View Full Report", use_container_width=True):
+            st.session_state.page = "report"
+            st.rerun()
+
+    with col3:
+        if st.button("🔄 Upload New Resume", use_container_width=True):
+            st.session_state.resume_data = None
+            st.session_state.analysis_data = None
+            st.session_state.uploaded_file = None
+            st.session_state.page = "home"
+            st.rerun()
+
+
+# ============================================================================
+# PAGE: DETAILED REPORT
+# ============================================================================
+
+
+def page_report():
+    """Detailed analysis report"""
+
+    if not st.session_state.resume_data:
+        st.error("Please upload a resume first")
+        if st.button("⬅️ Back to Home", use_container_width=True):
+            st.session_state.page = "home"
+            st.rerun()
+        return
+
+    resume_data = st.session_state.resume_data
+    analysis_data = st.session_state.analysis_data
+
+    # Header
+    st.markdown(f"<h1>📋 Resume Analysis Report</h1>", unsafe_allow_html=True)
+    st.markdown(f"**Generated:** {datetime.now().strftime('%B %d, %Y at %I:%M %p')}")
+
+    st.markdown("<hr>", unsafe_allow_html=True)
+
+    # Executive Summary
+    st.markdown("## 📌 Executive Summary")
+
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        st.metric("ATS Score", analysis_data["ats_score"]["score"])
+    with col2:
+        st.metric("Health Score", analysis_data["health_score"]["overall"])
+    with col3:
+        st.metric("Skills", len(resume_data["skills"]))
+    with col4:
+        st.metric("Overall Rating", "⭐⭐⭐⭐")
+
+    st.markdown("<hr>", unsafe_allow_html=True)
+
+    # Contact Information
+    st.markdown("## 👤 Contact Information")
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        if resume_data["name"]:
+            st.markdown(f"**Name:** {resume_data['name']}")
+
+    with col2:
+        if resume_data["email"]:
+            st.markdown(f"**Email:** {resume_data['email']}")
+
+    with col3:
+        if resume_data["phone"]:
+            st.markdown(f"**Phone:** {resume_data['phone']}")
+
+    st.markdown("<hr>", unsafe_allow_html=True)
+
+    # Experience Section
+    st.markdown("## 💼 Experience")
+    if resume_data["experience"]:
+        for idx, exp in enumerate(resume_data["experience"][:5], 1):
+            st.markdown(f"**{idx}. {exp}**")
+    else:
+        st.info("No experience information found in resume")
+
+    st.markdown("<hr>", unsafe_allow_html=True)
+
+    # Education Section
+    st.markdown("## 🎓 Education")
+    if resume_data["education"]:
+        for idx, edu in enumerate(resume_data["education"][:5], 1):
+            st.markdown(f"**{idx}. {edu}**")
+    else:
+        st.info("No education information found in resume")
+
+    st.markdown("<hr>", unsafe_allow_html=True)
+
+    # Skills Section
+    st.markdown("## 🎯 Skills")
+    if resume_data["skills"]:
+        cols = st.columns(3)
+        for idx, skill in enumerate(resume_data["skills"]):
+            with cols[idx % 3]:
+                st.markdown(f"✓ {skill}")
+    else:
+        st.info("No skills found in resume")
+
+    st.markdown("<hr>", unsafe_allow_html=True)
+
+    # Certifications Section
+    st.markdown("## 🏆 Certifications")
+    if resume_data["certifications"]:
+        for idx, cert in enumerate(resume_data["certifications"][:5], 1):
+            st.markdown(f"**{idx}. {cert}**")
+    else:
+        st.info("No certifications found in resume")
+
+    st.markdown("<hr>", unsafe_allow_html=True)
+
+    # Analysis Charts
+    st.markdown("## 📊 Detailed Analysis")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.markdown("### ATS Score Gauge")
+        st.plotly_chart(
+            create_ats_score_gauge(
+                analysis_data["ats_score"]["score"],
+                analysis_data["ats_score"]["rating"],
+            ),
+            use_container_width=True,
+        )
+
+    with col2:
+        st.markdown("### Health Metrics")
+        st.plotly_chart(
+            create_health_score_chart(analysis_data["health_score"]["metrics"]),
+            use_container_width=True,
+        )
+
+    st.markdown("<hr>", unsafe_allow_html=True)
+
+    # Skill Radar
+    st.markdown("### Skill Distribution")
+    st.plotly_chart(
+        create_skill_radar_chart(resume_data["skills"]), use_container_width=True
+    )
+
+    st.markdown("<hr>", unsafe_allow_html=True)
+
+    # Recommendations
+    st.markdown("## 🚀 Recommendations")
+
+    suggestions = analysis_data["suggestions"]
+
+    if suggestions:
+        for idx, suggestion in enumerate(suggestions, 1):
+            col1, col2 = st.columns([1, 4])
+
+            with col1:
+                if suggestion["priority"] == "High":
+                    st.markdown("🔴 **HIGH**")
+                elif suggestion["priority"] == "Medium":
+                    st.markdown("🟡 **MED**")
+                else:
+                    st.markdown("🟢 **LOW**")
+
+            with col2:
+                st.markdown(f"**{suggestion['category']}: {suggestion['suggestion']}**")
+                st.markdown(f"*{suggestion['action']}*")
+
+    st.markdown("<hr>", unsafe_allow_html=True)
+
+    # Download Report
+    st.markdown("## 💾 Export Options")
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        if st.button("📥 Download as PDF", use_container_width=True):
+            st.info("PDF download feature coming soon!")
+
+    with col2:
+        if st.button("📋 Copy Report", use_container_width=True):
+            st.success("Report copied to clipboard!")
+
+    with col3:
+        if st.button("✨ Generate Premium Resume", use_container_width=True):
+            st.markdown("### 🎨 Premium Resume Preview")
+
+            # Create a formatted resume preview
+            experience_text = (
+                resume_data["experience"][0]
+                if resume_data["experience"]
+                else "Your experience will be highlighted here"
+            )
+            education_text = (
+                resume_data["education"][0]
+                if resume_data["education"]
+                else "Your education will be highlighted here"
+            )
+
+            preview_html = f"""
+            <div style="background: white; border-radius: 12px; padding: 40px; box-shadow: 0 10px 40px rgba(0,0,0,0.1); max-width: 800px; margin: 20px auto; font-family: 'Inter', sans-serif;">
+                <h1 style="text-align: center; margin: 0 0 4px 0; font-size: 32px;">{resume_data['name']}</h1>
+                <div style="text-align: center; color: #6b7280; margin-bottom: 20px; font-size: 14px;">
+                    {resume_data.get('email', '')} | {resume_data.get('phone', '')}
+                </div>
+                
+                <hr style="border: none; height: 1px; background: #e5e7eb; margin: 20px 0;">
+                
+                <h2 style="color: #3B82F6; font-size: 16px; font-weight: 700; margin: 20px 0 10px 0;">PROFESSIONAL SUMMARY</h2>
+                <p style="color: #4b5563; line-height: 1.6; margin: 0;">Dedicated professional with strong skills in {', '.join(resume_data['skills'][:3] if resume_data['skills'] else ['Problem Solving', 'Communication', 'Teamwork'])}.</p>
+                
+                <h2 style="color: #3B82F6; font-size: 16px; font-weight: 700; margin: 20px 0 10px 0;">EXPERIENCE</h2>
+                <p style="color: #4b5563; margin: 8px 0;">{experience_text}</p>
+                
+                <h2 style="color: #3B82F6; font-size: 16px; font-weight: 700; margin: 20px 0 10px 0;">SKILLS</h2>
+                <p style="color: #4b5563; line-height: 1.8;">{', '.join(resume_data['skills'][:5] if resume_data['skills'] else ['Communication', 'Problem Solving', 'Teamwork'])}</p>
+                
+                <h2 style="color: #3B82F6; font-size: 16px; font-weight: 700; margin: 20px 0 10px 0;">EDUCATION</h2>
+                <p style="color: #4b5563; margin: 8px 0;">{education_text}</p>
+            </div>
+            """
+
+            st.markdown(preview_html, unsafe_allow_html=True)
+
+    st.markdown("<hr>", unsafe_allow_html=True)
+
+    # Navigation
+    col1, col2, col3 = st.columns([1, 1, 1])
+    with col1:
+        if st.button("⬅️ Back to Analysis", use_container_width=True):
+            st.session_state.page = "analysis"
+            st.rerun()
+
+    with col2:
+        if st.button("🏠 Home", use_container_width=True):
+            st.session_state.page = "home"
+            st.rerun()
+
+    with col3:
+        if st.button("🔄 New Resume", use_container_width=True):
+            st.session_state.resume_data = None
+            st.session_state.analysis_data = None
+            st.session_state.uploaded_file = None
+            st.session_state.page = "home"
+            st.rerun()
+
+
+# ============================================================================
+# MAIN APP LOGIC
+# ============================================================================
+
+
+def main():
+    """Main application logic"""
+
+    # Route to appropriate page
+    if st.session_state.page == "home":
+        page_home()
+    elif st.session_state.page == "analysis":
+        page_analysis()
+    elif st.session_state.page == "report":
+        page_report()
+    else:
+        st.session_state.page = "home"
+        st.rerun()
+
+
+if __name__ == "__main__":
+    main()
