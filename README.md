@@ -3,6 +3,10 @@
 > **Make Your Resume Irresistible** ✨
 
 A premium, AI-powered resume analyzer built with Streamlit that provides comprehensive analysis, ATS optimization, and actionable improvement suggestions.
+## URL's
+  Local URL: http://localhost:8501
+  Network URL: http://10.198.125.248:8501
+  External URL: http://157.50.75.239:8501
 
 ## Features
 
